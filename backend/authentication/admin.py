@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import User, OTP, UserSession, ServiceProvider, PointsTransaction
+from .models import User, UserSession, ServiceProvider, PointsTransaction
 
 
 @admin.register(User)
@@ -17,14 +17,6 @@ class ServiceProviderAdmin(admin.ModelAdmin):
     search_fields = ['service_id', 'name', 'email']
     ordering = ['-created_at']
     readonly_fields = ['created_at', 'updated_at']
-
-
-@admin.register(OTP)
-class OTPAdmin(admin.ModelAdmin):
-    list_display = ['mobile', 'otp_code', 'is_verified', 'created_at', 'expires_at']
-    list_filter = ['is_verified']
-    search_fields = ['mobile']
-    ordering = ['-created_at']
 
 
 @admin.register(UserSession)

@@ -1,11 +1,11 @@
-import { useState, useEffect } from "react";
+import { useCallback, useState } from "react";
 
 export const useGeolocation = () => {
   const [location, setLocation] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const getLocation = () => {
+  const getLocation = useCallback(() => {
     setLoading(true);
     setError(null);
 
@@ -35,7 +35,7 @@ export const useGeolocation = () => {
         maximumAge: 0,
       },
     );
-  };
+  }, []);
 
   return { location, error, loading, getLocation };
 };

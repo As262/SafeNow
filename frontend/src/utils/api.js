@@ -52,34 +52,39 @@ const apiRequest = async (endpoint, options = {}) => {
             .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`)
             .join("; ")
         : "Request failed");
-    throw new Error(errMsg);
+    const error = new Error(errMsg);
+    if (data.browser_id) error.browserId = data.browser_id;
+    throw error;
   }
 
   return data;
 };
 
-/**
- * Send OTP to mobile number
- * @param {string} mobile - Mobile number (10 digits)
- * @returns {Promise} - Success response
- */
-export const sendOTP = async (mobile) => {
-  return apiRequest("/auth/send-otp/", {
+// Keep the browser credential across logouts. The OTP itself stays in page memory.
+const getBrowserKey = (mobile) => {
+  const storageKey = `safeNowLoginKey:${mobile}`;
+  let key = localStorage.getItem(storageKey);
+  if (!key) {
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    key = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem(storageKey, key);
+  }
+  return key;
+};
+
+export const requestWebsiteOTP = (mobile) => {
+  return apiRequest("/auth/website-otp/", {
     method: "POST",
-    body: JSON.stringify({ mobile }),
+    body: JSON.stringify({ mobile, browser_key: getBrowserKey(mobile) }),
   });
 };
 
-/**
- * Verify OTP
- * @param {string} mobile - Mobile number
- * @param {string} otp - OTP to verify
- * @returns {Promise} - User data + token if successful
- */
-export const verifyOTP = async (mobile, otp) => {
-  return apiRequest("/auth/verify-otp/", {
+export const userLogin = (mobile, challengeId, otp) => {
+  return apiRequest("/auth/login/", {
     method: "POST",
-    body: JSON.stringify({ mobile, otp }),
+    body: JSON.stringify({
+      mobile, browser_key: getBrowserKey(mobile), challenge_id: challengeId, otp,
+    }),
   });
 };
 
@@ -347,8 +352,7 @@ export const confirmRequestComplete = async (requestId) => {
 };
 
 export default {
-  sendOTP,
-  verifyOTP,
+  userLogin,
   getUserProfile,
   updateUserProfile,
   submitSOSRequest,

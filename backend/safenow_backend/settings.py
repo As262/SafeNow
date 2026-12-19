@@ -98,7 +98,8 @@ else:
 
 # Database configuration - uses SQLite if PostgreSQL credentials not provided
 _db_password = os.environ.get('DB_PASSWORD', '')
-if _db_password:
+_use_sqlite = os.environ.get('USE_SQLITE', '').lower() == 'true'
+if _db_password and not _use_sqlite:
     # PostgreSQL configuration with connection pooling
     DATABASES = {
         'default': {
@@ -169,17 +170,6 @@ CORS_ALLOWED_ORIGINS = [
 ] + [o.rstrip('/') for o in _extra_origins.split(',') if o]
 CORS_ALLOW_CREDENTIALS = True
 
-# Twilio Settings
-TWILIO_ACCOUNT_SID = os.environ.get('TWILIO_ACCOUNT_SID', '')
-TWILIO_AUTH_TOKEN = os.environ.get('TWILIO_AUTH_TOKEN', '')
-TWILIO_PHONE_NUMBER = os.environ.get('TWILIO_PHONE_NUMBER', '')
-PHONE_COUNTRY_CODE = os.environ.get('PHONE_COUNTRY_CODE', '+91')
-
-# OTP Settings
-OTP_EXPIRY_MINUTES = 5
-OTP_LENGTH = 6
-# Fixed OTP used for admin accounts (bypasses Twilio)
-ADMIN_DEMO_OTP = os.environ.get('ADMIN_DEMO_OTP', '000000')
 
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'Asia/Kolkata'

@@ -6,9 +6,9 @@
 
 1. Open the login page
 2. Enter your 10-digit mobile number
-3. Click "Send OTP"
-4. Enter the 6-digit OTP you receive
-5. Click "Verify & Login"
+3. Select **Show my code** in your remembered browser
+4. Enter the six-digit code displayed on the page
+5. Select **Verify and sign in**
 6. You'll be redirected to the **User Dashboard**
 
 ### Service Provider Login

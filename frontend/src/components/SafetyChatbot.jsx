@@ -26,7 +26,6 @@ const SafetyChatbot = ({ onSOSRequest, userLocation }) => {
   ]);
   const [inputMessage, setInputMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [sosContext, setSOSContext] = useState(null);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -210,7 +209,7 @@ const SafetyChatbot = ({ onSOSRequest, userLocation }) => {
     recognitionRef.current = recognition;
     try {
       recognition.start();
-    } catch (e) {
+    } catch {
       stopRecording();
       setVoiceError("Could not start microphone. Please try again.");
     }
@@ -409,12 +408,6 @@ const SafetyChatbot = ({ onSOSRequest, userLocation }) => {
         };
         const backendType = typeMap[emergencyType] || "Ambulance";
 
-        setSOSContext({
-          type: backendType,
-          userMessage: userMessage,
-          aiResponse: aiResponse,
-        });
-
         // Add SOS suggestion message
         setTimeout(() => {
           setMessages((prev) => [
@@ -485,8 +478,6 @@ const SafetyChatbot = ({ onSOSRequest, userLocation }) => {
         timestamp: new Date(),
       },
     ]);
-
-    setSOSContext(null);
   };
 
   const getEmergencyTypeLabel = (type) => {

@@ -23,7 +23,6 @@ const HelpersView = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [providers, setProviders] = useState([]);
-  const [filteredProviders, setFilteredProviders] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -40,10 +39,6 @@ const HelpersView = () => {
     loadProviders();
   }, []);
 
-  useEffect(() => {
-    filterProviders();
-  }, [selectedCategory, providers, searchQuery]);
-
   const loadProviders = async () => {
     try {
       setLoading(true);
@@ -57,28 +52,12 @@ const HelpersView = () => {
     }
   };
 
-  const filterProviders = () => {
-    let filtered = providers;
-
-    // Filter by category
-    if (selectedCategory !== "all") {
-      filtered = filtered.filter((p) => p.role === selectedCategory);
-    }
-
-    // Filter by search query
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(
-        (p) =>
-          p.name.toLowerCase().includes(query) ||
-          p.service_id.toLowerCase().includes(query) ||
-          p.phone.toLowerCase().includes(query) ||
-          p.address.toLowerCase().includes(query),
-      );
-    }
-
-    setFilteredProviders(filtered);
-  };
+  const query = searchQuery.trim().toLowerCase();
+  const filteredProviders = providers.filter((provider) => {
+    if (selectedCategory !== "all" && provider.role !== selectedCategory) return false;
+    return !query || [provider.name, provider.service_id, provider.phone, provider.address]
+      .some((field) => field?.toLowerCase().includes(query));
+  });
 
   const handleLogout = async () => {
     await logout();

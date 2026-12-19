@@ -4,7 +4,7 @@ Django REST API backend for the SafeNow emergency response platform.
 
 ## Features
 
-- **OTP Authentication via Twilio** - Send and verify OTP codes via SMS
+- **Website OTP login** — Sign in with a 10-digit mobile number and a code shown in the remembered browser.
 - **JWT Token Auth** - Secure API access with JSON Web Tokens
 - **Session Management** - Track and manage user login sessions
 - **SOS Request System** - Submit, view, accept/reject emergency requests
@@ -19,7 +19,6 @@ Django REST API backend for the SafeNow emergency response platform.
 - Django Channels (WebSocket)
 - Daphne (ASGI server)
 - Simple JWT (authentication)
-- Twilio (SMS/OTP)
 - SQLite (dev) / PostgreSQL (prod)
 
 ## Setup
@@ -43,7 +42,7 @@ pip install -r requirements.txt
 
 ### 3. Configure Environment Variables
 
-Copy `.env.example` to `.env` and fill in your Twilio credentials:
+Copy `.env.example` to `.env` and fill in any optional API keys:
 
 ```bash
 cp .env.example .env
@@ -51,13 +50,6 @@ cp .env.example .env
 
 | Variable | Description |
 |----------|-------------|
-| `TWILIO_ACCOUNT_SID` | Your Twilio Account SID |
-| `TWILIO_AUTH_TOKEN` | Your Twilio Auth Token |
-| `TWILIO_PHONE_NUMBER` | Your Twilio phone number (e.g., +1234567890) |
-| `PHONE_COUNTRY_CODE` | Target country code (default: +91 for India) |
-
-> **Note:** Without Twilio credentials, the app runs in **dev mode** - OTPs are printed to the console and returned in the API response.
-
 ### 4. Run Migrations
 
 ```bash
@@ -80,12 +72,16 @@ python manage.py runserver 8000
 
 | Method | Endpoint | Description | Auth |
 |--------|----------|-------------|------|
-| POST | `/api/auth/send-otp/` | Send OTP to mobile number | No |
-| POST | `/api/auth/verify-otp/` | Verify OTP and get JWT token | No |
+| POST | `/api/auth/website-otp/` | Submit `mobile` and `browser_key` to get a six-digit code, challenge ID and lifetime | No |
+| POST | `/api/auth/login/` | Submit the same mobile and browser key with `challenge_id` and `otp` to start a session | No |
 | GET | `/api/auth/profile/` | Get user profile | Yes |
 | PATCH | `/api/auth/profile/update/` | Update name/email | Yes |
 | POST | `/api/auth/logout/` | Logout and invalidate session | Yes |
 | GET | `/api/auth/sessions/` | List active sessions | Yes |
+
+The first successful sign-in for a new number enrolls that browser. Each code lasts five minutes, allows five attempts, and is replaced when that browser requests a new one. The number is a user-supplied identifier. The code verifies access to the enrolled browser.
+
+Existing accounts and users who lose their browser data can request browser approval. After confirming the owner's identity, open their user record in Django admin and paste the **Browser ID** from their login page into **Login browser id**. Saving replaces the previously enrolled browser for future sign-ins. The user can then select **Show my code** again.
 
 ### SOS Requests
 

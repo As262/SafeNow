@@ -1,33 +1,19 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { logoutUser } from "../utils/api";
-
-const AuthContext = createContext(null);
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
-  return context;
-};
+import { AuthContext } from "./AuthContext";
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem("safeNowUser"));
+    } catch {
+      return null;
+    }
+  });
 
   useEffect(() => {
-    // Check if user is stored in sessionStorage (per-window session)
-    const storedUser = sessionStorage.getItem("safeNowUser");
-    if (storedUser) {
-      try {
-        setUser(JSON.parse(storedUser));
-      } catch (error) {
-        console.error("Error parsing stored user:", error);
-        sessionStorage.removeItem("safeNowUser");
-      }
-    }
-    setLoading(false);
-  }, []);
+    if (!user) sessionStorage.removeItem("safeNowUser");
+  }, [user]);
 
   const login = (userData, token, refresh) => {
     // Store user data along with tokens
@@ -72,7 +58,7 @@ export const AuthProvider = ({ children }) => {
     isServiceProvider: ["admin", "hospital", "fire", "ngo", "police"].includes(
       user?.role,
     ),
-    loading,
+    loading: false,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

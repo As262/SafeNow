@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   AlertCircle,
@@ -72,7 +72,7 @@ const requestTypes = [
 ];
 
 const UserDashboard = () => {
-  const { user, logout, updateUser } = useAuth();
+  const { user, updateUser } = useAuth();
   const navigate = useNavigate();
   const locationHook = useLocation();
   const { language, changeLanguage } = useLanguage();
@@ -145,7 +145,6 @@ const UserDashboard = () => {
   const [helperRequests, setHelperRequests] = useState([]);
   const [acceptedRequests, setAcceptedRequests] = useState([]);
   const [helperLoading, setHelperLoading] = useState(false);
-  const [selectedHelperRequest, setSelectedHelperRequest] = useState(null);
   const [helperSkills, setHelperSkills] = useState(user.helper_skills || "");
   const [helperRadius, setHelperRadius] = useState(user.helper_radius_km || 5);
   const [showHelperConsent, setShowHelperConsent] = useState(false);
@@ -160,13 +159,6 @@ const UserDashboard = () => {
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [withdrawing, setWithdrawing] = useState(false);
-
-  // Load points balance whenever helper status changes
-  useEffect(() => {
-    if (isHelper) {
-      loadPointsBalance();
-    }
-  }, [isHelper]);
 
   // Cache helper requests to reduce API calls
   const cachedHelperRequests = useRef({
@@ -199,6 +191,10 @@ const UserDashboard = () => {
       console.error("❌ Error loading points:", error);
     }
   }, [isHelper, user?.mobile]);
+
+  useEffect(() => {
+    if (isHelper) loadPointsBalance();
+  }, [isHelper, loadPointsBalance]);
 
   const handleWithdraw = async () => {
     const amount = parseFloat(withdrawAmount);
@@ -241,25 +237,8 @@ const UserDashboard = () => {
   };
 
   useEffect(() => {
-    loadRequestHistory();
-    // Get location on component mount so it's ready when needed
     getLocation();
-
-    // Optimized auto-refresh: only when WebSocket disconnected
-    const historyRefreshInterval = setInterval(
-      () => {
-        if (!wsConnected) {
-          console.log(
-            "⚠️ WebSocket disconnected, using polling fallback for history",
-          );
-          loadRequestHistory();
-        }
-      },
-      wsConnected ? 30000 : 3000,
-    ); // 30s when connected, 3s when disconnected
-
-    return () => clearInterval(historyRefreshInterval);
-  }, [wsConnected]);
+  }, [getLocation]);
 
   // Merge WebSocket updates with request history
   useEffect(() => {
@@ -282,13 +261,6 @@ const UserDashboard = () => {
       });
     }
   }, [wsRequests, user.mobile]);
-
-  // Watch for location updates when sending request
-  useEffect(() => {
-    if (sendingRequest && location && !submittingRef.current) {
-      sendSOSRequest();
-    }
-  }, [location, sendingRequest]);
 
   // Handle location errors while sending
   useEffect(() => {
@@ -375,6 +347,14 @@ const UserDashboard = () => {
     }
   }, []);
 
+  useEffect(() => {
+    loadRequestHistory();
+    if (!wsConnected) {
+      const timer = setInterval(loadRequestHistory, 3000);
+      return () => clearInterval(timer);
+    }
+  }, [loadRequestHistory, wsConnected]);
+
   // Persist settings to localStorage
   useEffect(() => {
     localStorage.setItem("notificationSettings", JSON.stringify(notifications));
@@ -398,7 +378,7 @@ const UserDashboard = () => {
   }, []);
 
   // Start countdown timer
-  const startCountdown = () => {
+  const startCountdown = useCallback(() => {
     // Clear any existing interval
     if (countdownIntervalRef.current) {
       clearInterval(countdownIntervalRef.current);
@@ -417,7 +397,7 @@ const UserDashboard = () => {
         return prev - 1;
       });
     }, 1000);
-  };
+  }, []);
 
   // Calculate statistics
   const statistics = {
@@ -495,7 +475,7 @@ const UserDashboard = () => {
     }
   };
 
-  const sendSOSRequest = async () => {
+  const sendSOSRequest = useCallback(async () => {
     if (submittingRef.current) return;
 
     if (!location) {
@@ -542,7 +522,13 @@ const UserDashboard = () => {
       setSendingRequest(false);
       submittingRef.current = false;
     }
-  };
+  }, [location, selectedType, user.mobile, user.name, loadRequestHistory, startCountdown]);
+
+  useEffect(() => {
+    if (sendingRequest && location && !submittingRef.current) {
+      sendSOSRequest();
+    }
+  }, [location, sendingRequest, sendSOSRequest]);
 
   // Handle SOS request triggered from chatbot
   const handleChatbotSOS = async (emergencyType) => {
@@ -604,11 +590,6 @@ const UserDashboard = () => {
       setSendingRequest(false);
       submittingRef.current = false;
     }
-  };
-
-  const handleLogout = async () => {
-    await logout();
-    navigate("/login");
   };
 
   const handleNavigation = (section) => {
@@ -678,6 +659,12 @@ const UserDashboard = () => {
                 </span>
               </div>
             </div>
+          )}
+
+          {errorMessage && (
+            <p role="alert" className="mb-4 rounded-xl border border-red-500/50 bg-red-500/10 p-3 text-red-400">
+              {errorMessage}
+            </p>
           )}
 
           {/* Success Message */}

@@ -1,16 +1,19 @@
 import uuid
 import logging
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from django.contrib.auth.hashers import check_password
+from django.contrib.auth.hashers import check_password, make_password
+from django.db import transaction
+from django.views.decorators.cache import never_cache
+from rest_framework.throttling import AnonRateThrottle
 
 from .models import User, UserSession, ServiceProvider, EmergencyContact
 from .serializers import (
-    SendOTPSerializer,
+    UserLoginSerializer,
     VerifyOTPSerializer,
     UserSerializer,
     UserProfileUpdateSerializer,
@@ -20,8 +23,7 @@ from .serializers import (
     EmergencyContactSerializer,
     PointsTransactionSerializer,
 )
-from .services import create_otp, verify_otp
-
+from .services import consume_website_otp, issue_website_otp, login_browser_id
 logger = logging.getLogger('authentication')
 
 
@@ -31,65 +33,68 @@ def get_client_ip(request):
     return x_forwarded.split(',')[0] if x_forwarded else request.META.get('REMOTE_ADDR')
 
 
+class WebsiteOTPThrottle(AnonRateThrottle):
+    scope = 'website_otp'
+    rate = '30/min'
+
+
+def browser_access_error(user, browser_id):
+    if not user.is_active:
+        return Response({'message': 'This account is inactive.'}, status=status.HTTP_403_FORBIDDEN)
+    if user.login_browser_id != browser_id:
+        return Response({
+            'message': 'Use your remembered browser or ask an administrator to approve this browser.',
+            'browser_id': browser_id,
+        }, status=status.HTTP_403_FORBIDDEN)
+
+
+@never_cache
 @api_view(['POST'])
+@authentication_classes([])
 @permission_classes([AllowAny])
-def send_otp_view(request):
-    """Send OTP to the given mobile number via Twilio."""
-    serializer = SendOTPSerializer(data=request.data)
+@throttle_classes([WebsiteOTPThrottle])
+def website_otp_view(request):
+    serializer = UserLoginSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
-
     mobile = serializer.validated_data['mobile']
-
-    try:
-        otp_obj, result = create_otp(mobile)
-        response_data = {
-            'success': True,
-            'message': result.get('message', 'OTP sent successfully'),
-        }
-        # Only expose OTP for admin accounts (demo mode)
-        if result.get('demo_otp'):
-            response_data['otp'] = result['demo_otp']
-
-        return Response(response_data, status=status.HTTP_200_OK)
-
-    except Exception as e:
-        logger.error(f"Error sending OTP to {mobile}: {str(e)}")
-        return Response(
-            {'success': False, 'message': str(e)},
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR
-        )
+    browser_id = login_browser_id(mobile, serializer.validated_data['browser_key'])
+    user = User.objects.filter(mobile=mobile).first()
+    if user is not None:
+        denied = browser_access_error(user, browser_id)
+        if denied is not None:
+            return denied
+    return Response(issue_website_otp(mobile, browser_id))
 
 
+@never_cache
 @api_view(['POST'])
+@authentication_classes([])
 @permission_classes([AllowAny])
-def verify_otp_view(request):
-    """Verify OTP and return JWT tokens + user data."""
+@throttle_classes([WebsiteOTPThrottle])
+@transaction.atomic
+def user_login_view(request):
     serializer = VerifyOTPSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
+    data = serializer.validated_data
+    mobile = data['mobile']
+    browser_id = login_browser_id(mobile, data['browser_key'])
+    if not consume_website_otp(mobile, browser_id, data['challenge_id'], data['otp']):
+        return Response({
+            'message': 'This code is incorrect or has expired. Try again or generate a new code.',
+        }, status=status.HTTP_400_BAD_REQUEST)
 
-    mobile = serializer.validated_data['mobile']
-    otp_code = serializer.validated_data['otp']
-
-    success, message = verify_otp(mobile, otp_code)
-
-    if not success:
-        return Response(
-            {'success': False, 'message': message},
-            status=status.HTTP_400_BAD_REQUEST
-        )
-
-    # Get or create user
-    user, created = User.objects.get_or_create(
+    user, _ = User.objects.select_for_update().get_or_create(
         mobile=mobile,
         defaults={
             'name': f'User {mobile[-4:]}',
-            'email': '',
             'role': 'user',
+            'password': make_password(None),
+            'login_browser_id': browser_id,
         }
     )
-
-    if created:
-        logger.info(f"New user created: {mobile}")
+    denied = browser_access_error(user, browser_id)
+    if denied is not None:
+        return denied
 
     # Generate JWT tokens
     refresh = RefreshToken.for_user(user)

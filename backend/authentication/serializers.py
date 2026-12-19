@@ -20,20 +20,9 @@ class ServiceProviderSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'created_at']
 
 
-class SendOTPSerializer(serializers.Serializer):
+class UserLoginSerializer(serializers.Serializer):
     mobile = serializers.CharField(max_length=15)
-
-    def validate_mobile(self, value):
-        # Remove any non-digit characters
-        cleaned = ''.join(filter(str.isdigit, value))
-        if len(cleaned) != 10:
-            raise serializers.ValidationError("Mobile number must be 10 digits.")
-        return cleaned
-
-
-class VerifyOTPSerializer(serializers.Serializer):
-    mobile = serializers.CharField(max_length=15)
-    otp = serializers.CharField(max_length=6)
+    browser_key = serializers.RegexField(r'\A[0-9a-f]{64}\Z', max_length=64, write_only=True)
 
     def validate_mobile(self, value):
         cleaned = ''.join(filter(str.isdigit, value))
@@ -41,11 +30,10 @@ class VerifyOTPSerializer(serializers.Serializer):
             raise serializers.ValidationError("Mobile number must be 10 digits.")
         return cleaned
 
-    def validate_otp(self, value):
-        cleaned = ''.join(filter(str.isdigit, value))
-        if len(cleaned) != 6:
-            raise serializers.ValidationError("OTP must be 6 digits.")
-        return cleaned
+
+class VerifyOTPSerializer(UserLoginSerializer):
+    challenge_id = serializers.UUIDField()
+    otp = serializers.RegexField(r'\A[0-9]{6}\Z', max_length=6, write_only=True)
 
 
 class UserSessionSerializer(serializers.ModelSerializer):

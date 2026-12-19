@@ -6,7 +6,7 @@ A comprehensive React frontend for a real-time emergency help platform that conn
 
 ### User Features
 
-- **Mobile OTP Authentication**: Secure login using mobile number and OTP verification
+- **Website OTP login** with a mobile number and a remembered browser
 - **One-Click SOS Button**: Large, prominent emergency button for quick access
 - **Real-Time Location**: Automatic GPS location capture using browser Geolocation API
 - **Multiple Request Types**: Choose from Ambulance, Police, Medical Help, or NGO Support
@@ -70,26 +70,16 @@ A comprehensive React frontend for a real-time emergency help platform that conn
 
 ## 🔐 Authentication
 
-The application uses Twilio OTP-based authentication via the Django backend.
-
-1. Enter any 10-digit mobile number
-2. Click "Send OTP"
-3. In development mode, the OTP will be shown in the API response and server console
-4. Enter the OTP and click "Verify & Login"
-5. First login with a number auto-creates an account (user role by default)
-6. To create an admin, use Django admin or management shell
+The Django backend issues a six-digit code on the login page. The first successful sign-in for a new number remembers that browser. The mobile number serves as an account identifier. Phone ownership is unverified.
 
 ## 📱 Features Demonstration
 
 ### Login Flow
 
 1. Enter a 10-digit mobile number
-2. Click "Send OTP"
-3. OTP will be displayed on screen (in blue box) and in console
-4. Enter the OTP and click "Verify & Login"
-5. System will redirect based on user role:
-   - Admin → Admin Dashboard
-   - User → User Dashboard
+2. Select **Show my code**.
+3. Enter the code shown on the page and select **Verify and sign in**. The code expires after five minutes. **Generate new code** replaces it immediately.
+4. Use the same browser for your next sign-in. For an existing account or a replacement browser, give the Browser ID shown on the page to a SafeNow administrator for approval.
 
 ### User Dashboard - Sending SOS
 

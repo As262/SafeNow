@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Shield, PhoneCall, AlertCircle, Building2, Lock } from "lucide-react";
-import { sendOTP, verifyOTP, serviceLogin } from "../utils/api";
+import { requestWebsiteOTP, userLogin, serviceLogin } from "../utils/api";
 import { useAuth } from "../contexts/AuthContext";
 import { useLanguage } from "../contexts/LanguageContext";
 import { translations } from "../utils/translations";
@@ -11,12 +11,12 @@ const Login = () => {
   const t = translations[language];
   const [loginMode, setLoginMode] = useState("user"); // 'user' or 'service'
   const [mobile, setMobile] = useState("");
+  const [challenge, setChallenge] = useState(null);
   const [otp, setOtp] = useState("");
-  const [step, setStep] = useState("mobile"); // 'mobile' or 'otp'
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [browserId, setBrowserId] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
-  const [demoOtp, setDemoOtp] = useState(""); // For demo purposes
 
   // Service Provider Login fields
   const [serviceId, setServiceId] = useState("");
@@ -25,44 +25,48 @@ const Login = () => {
   const navigate = useNavigate();
   const { login } = useAuth();
 
-  const handleSendOTP = async (e) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (!challenge) return;
+    const timer = window.setInterval(() => {
+      const seconds = Math.max(0, Math.ceil((challenge.deadline - Date.now()) / 1000));
+      setSecondsLeft(seconds);
+      if (!seconds) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [challenge]);
+
+  const resetCode = () => {
+    setChallenge(null);
+    setOtp("");
+    setBrowserId("");
     setError("");
+  };
+
+  const handleRequestCode = async (e) => {
+    e.preventDefault();
+    resetCode();
     setLoading(true);
-
     try {
-      // Validate mobile number
-      if (!/^\d{10}$/.test(mobile)) {
-        throw new Error("Please enter a valid 10-digit mobile number");
-      }
-
-      const response = await sendOTP(mobile);
-      setDemoOtp(response.otp); // Store for demo display
-      setOtpSent(true);
-      setStep("otp");
+      const result = await requestWebsiteOTP(mobile);
+      setSecondsLeft(result.expires_in);
+      setChallenge({
+        id: result.challenge_id, code: result.otp, deadline: Date.now() + result.expires_in * 1000,
+      });
     } catch (err) {
-      setError(err.message);
+      setBrowserId(err.browserId || "");
+      setError(err.browserId ? t.login.browserApproval : err.message);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleVerifyOTP = async (e) => {
+  const handleUserLogin = async (e) => {
     e.preventDefault();
     setError("");
     setLoading(true);
-
     try {
-      if (otp.length !== 6) {
-        throw new Error("Please enter a valid 6-digit OTP");
-      }
-
-      const response = await verifyOTP(mobile, otp);
-
-      // Login user with token
+      const response = await userLogin(mobile, challenge.id, otp);
       login(response.user, response.token, response.refresh);
-
-      // Redirect based on role
       if (response.user.role === "admin") {
         navigate("/admin-dashboard");
       } else {
@@ -72,19 +76,6 @@ const Login = () => {
       setError(err.message);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleResendOTP = async () => {
-    setError("");
-    setOtp("");
-    try {
-      const response = await sendOTP(mobile);
-      setDemoOtp(response.otp);
-      setError("");
-      alert("OTP resent successfully!");
-    } catch (err) {
-      setError(err.message);
     }
   };
 
@@ -136,10 +127,7 @@ const Login = () => {
 
   const toggleLoginMode = () => {
     setLoginMode(loginMode === "user" ? "service" : "user");
-    setError("");
-    setStep("mobile");
-    setOtp("");
-    setOtpSent(false);
+    resetCode();
     setServiceId("");
     setPassword("");
   };
@@ -161,25 +149,56 @@ const Login = () => {
         {/* Login Card */}
         <div className="card p-8 shadow-2xl">
           {loginMode === "user" ? (
-            // USER LOGIN (OTP)
-            step === "mobile" ? (
-              <form onSubmit={handleSendOTP}>
-                <h2 className="text-2xl font-bold text-white mb-2">
-                  {t.login.title}
-                </h2>
-                <p className="text-gray-400 mb-6">
-                  {t.login.subtitle}
-                </p>
-
-                {error && (
-                  <div className="mb-4 p-4 bg-red-500/10 border border-red-500 rounded-lg flex items-start gap-3">
-                    <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
-                    <p className="text-red-400 text-sm">{error}</p>
-                  </div>
-                )}
-
+            <form onSubmit={challenge ? handleUserLogin : handleRequestCode}>
+              <h2 className="text-2xl font-bold text-white mb-2">
+                {challenge ? t.login.enterCode : t.login.title}
+              </h2>
+              <p className="text-gray-400 mb-6">
+                {challenge ? `${t.login.mobileNumberLabel} · ${mobile}` : t.login.websiteCodeHint}
+              </p>
+              {error && (
+                <div role="alert" className="mb-4 p-4 bg-red-500/10 border border-red-500 rounded-lg">
+                  <p className="text-red-400 text-sm">{error}</p>
+                  {browserId && (
+                    <p className="mt-2 text-sm text-gray-300">
+                      {t.login.browserId} <code className="select-all break-all">{browserId}</code>
+                    </p>
+                  )}
+                </div>
+              )}
+              {challenge ? (
                 <div className="mb-6">
-                  <label className="block text-gray-300 text-sm font-semibold mb-2">
+                  <div className="mb-5 rounded-lg border border-gray-700 p-4 text-center">
+                    {secondsLeft > 0 ? (
+                      <>
+                        <p className="text-sm text-gray-300">{t.login.websiteCode}</p>
+                        <p className="my-2 text-3xl tracking-widest font-mono text-white">{challenge.code}</p>
+                        <p className="text-sm text-gray-400">
+                          {t.login.expiresIn} {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
+                        </p>
+                      </>
+                    ) : <p role="status" className="text-gray-300">{t.login.codeExpired}</p>}
+                  </div>
+                  <label htmlFor="website-otp" className="block text-gray-300 text-sm font-semibold mb-2">
+                    {t.login.enterCode}
+                  </label>
+                  <input
+                    id="website-otp"
+                    autoFocus
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    className="input-field"
+                    disabled={loading || !secondsLeft}
+                    required
+                  />
+                </div>
+              ) : (
+                <div className="mb-6">
+                  <label htmlFor="login-mobile" className="block text-gray-300 text-sm font-semibold mb-2">
                     {t.login.mobilePlaceholder}
                   </label>
                   <div className="relative">
@@ -187,115 +206,39 @@ const Login = () => {
                       <PhoneCall className="w-5 h-5 text-gray-500" />
                     </div>
                     <input
+                      id="login-mobile"
                       type="tel"
+                      disabled={loading}
                       value={mobile}
-                      onChange={(e) =>
-                        setMobile(
-                          e.target.value.replace(/\D/g, "").slice(0, 10),
-                        )
-                      }
+                      onChange={(e) => {
+                        setMobile(e.target.value.replace(/\D/g, "").slice(0, 10));
+                        setBrowserId("");
+                        setError("");
+                      }}
                       className="input-field pl-12"
                       maxLength="10"
                       required
                     />
                   </div>
                 </div>
+              )}
 
-                <button
-                  type="submit"
-                  disabled={loading || mobile.length !== 10}
-                  className="w-full btn-primary py-3 text-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                >
-                  {loading ? (
-                    <>
-                      <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      {t.login.sendingOtp}
-                    </>
-                  ) : (
-                    t.login.sendOtp
-                  )}
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={handleVerifyOTP}>
-                <h2 className="text-2xl font-bold text-white mb-2">
-                  {t.login.verifyOtp}
-                </h2>
-                <p className="text-gray-400 mb-6">
-                  {t.login.otpSentTo}{" "}
-                  <span className="text-white font-semibold">{mobile}</span>
-                </p>
-
-                {error && (
-                  <div className="mb-4 p-4 bg-red-500/10 border border-red-500 rounded-lg flex items-start gap-3">
-                    <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
-                    <p className="text-red-400 text-sm">{error}</p>
-                  </div>
-                )}
-
-                {/* Demo OTP Display */}
-                {demoOtp && (
-                  <div className="mb-4 p-4 bg-blue-500/10 border border-blue-500 rounded-lg">
-                    <p className="text-blue-400 text-sm font-mono">
-                      <span className="font-semibold">{t.login.demoOtp}:</span> {demoOtp}
-                    </p>
-                  </div>
-                )}
-
-                <div className="mb-6">
-                  <label className="block text-gray-300 text-sm font-semibold mb-2">
-                    {t.login.enterOtp}
-                  </label>
-                  <input
-                    type="text"
-                    value={otp}
-                    onChange={(e) =>
-                      setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
-                    }
-                    placeholder="XXXXXX"
-                    className="input-field text-center text-2xl tracking-widest"
-                    maxLength="6"
-                    required
-                  />
+              <button
+                type="submit"
+                disabled={loading || mobile.length !== 10 || (challenge && (otp.length !== 6 || !secondsLeft))}
+                className="w-full btn-primary py-3 text-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {challenge
+                  ? (loading ? t.login.loggingIn : t.login.verifyCode)
+                  : (loading ? t.login.generatingCode : t.login.showCode)}
+              </button>
+              {challenge && (
+                <div className="mt-4 flex justify-between gap-4 text-sm text-primary-400">
+                  <button type="button" disabled={loading} onClick={resetCode}>{t.login.changeNumber}</button>
+                  <button type="button" disabled={loading} onClick={handleRequestCode}>{t.login.newCode}</button>
                 </div>
-
-                <button
-                  type="submit"
-                  disabled={loading || otp.length !== 6}
-                  className="w-full btn-primary py-3 text-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 mb-4"
-                >
-                  {loading ? (
-                    <>
-                      <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      {t.login.verifying}
-                    </>
-                  ) : (
-                    t.login.verifyLogin
-                  )}
-                </button>
-
-                <div className="flex items-center justify-between text-sm">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStep("mobile");
-                      setOtp("");
-                      setError("");
-                    }}
-                    className="text-gray-400 hover:text-white transition-colors"
-                  >
-                    {t.login.changeNumber}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleResendOTP}
-                    className="text-primary-500 hover:text-primary-400 transition-colors font-semibold"
-                  >
-                    {t.login.resendOtp}
-                  </button>
-                </div>
-              </form>
-            )
+              )}
+            </form>
           ) : (
             // SERVICE PROVIDER LOGIN
             <form onSubmit={handleServiceLogin}>
@@ -381,6 +324,7 @@ const Login = () => {
             <button
               type="button"
               onClick={toggleLoginMode}
+              disabled={loading}
               className="text-primary-500 hover:text-primary-400 transition-colors font-semibold text-sm"
             >
               {loginMode === "user"

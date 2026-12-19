@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   User,
   Phone,
@@ -20,7 +20,6 @@ const Settings = () => {
   const { language, changeLanguage } = useLanguage();
   const [saved, setSaved] = useState(false);
   const t = translations[language].settings;
-  const tCommon = translations[language].common;
 
   const [settings, setSettings] = useState({
     name: user?.name || "",
@@ -29,27 +28,13 @@ const Settings = () => {
     address: "123 Main Street, City",
     notifications: true,
     locationSharing: true,
-    language: language,
   });
-
-  // Update settings language when global language changes
-  useEffect(() => {
-    setSettings((prev) => ({
-      ...prev,
-      language: language,
-    }));
-  }, [language]);
 
   const handleChange = (field, value) => {
     setSettings((prev) => ({
       ...prev,
       [field]: value,
     }));
-
-    // If language is changed, update the global language
-    if (field === "language") {
-      changeLanguage(value);
-    }
   };
 
   const handleSave = async () => {
@@ -232,8 +217,8 @@ const Settings = () => {
             </label>
             <div className="relative">
               <select
-                value={settings.language}
-                onChange={(e) => handleChange("language", e.target.value)}
+                value={language}
+                onChange={(e) => changeLanguage(e.target.value)}
                 className="input-field pl-10 appearance-none cursor-pointer"
               >
                 <option value="en">{t.english}</option>

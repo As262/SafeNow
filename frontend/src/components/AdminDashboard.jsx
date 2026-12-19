@@ -38,7 +38,6 @@ const AdminDashboard = () => {
   const [activeTab, setActiveTab] = useState("requests"); // 'requests' or 'analytics'
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [showAllAccepted, setShowAllAccepted] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {

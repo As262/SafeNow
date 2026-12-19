@@ -1,7 +1,7 @@
 import uuid
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
+from django.core.validators import RegexValidator
 from django.db import models
-from django.utils import timezone
 
 
 class UserManager(BaseUserManager):
@@ -11,7 +11,7 @@ class UserManager(BaseUserManager):
         if not mobile:
             raise ValueError('Mobile number is required')
         user = self.model(mobile=mobile, name=name, role=role, **extra_fields)
-        # No password for OTP-based auth
+        # Mobile-only authentication
         user.set_unusable_password()
         user.save(using=self._db)
         return user
@@ -37,6 +37,11 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     mobile = models.CharField(max_length=15, unique=True, db_index=True)
+    login_browser_id = models.CharField(
+        max_length=64, blank=True, default='',
+        validators=[RegexValidator(r'\A[0-9a-f]{64}\Z', 'Enter the 64-character browser ID.')],
+        help_text='For account recovery, confirm the owner’s identity before entering the browser ID shown on their login page.',
+    )
     name = models.CharField(max_length=150, blank=True, default='')
     email = models.EmailField(blank=True, default='')
     role = models.CharField(max_length=10, choices=ROLE_CHOICES, default='user')
@@ -69,33 +74,13 @@ class User(AbstractBaseUser, PermissionsMixin):
         return f"{self.name} ({self.mobile})"
 
 
-class OTP(models.Model):
-    """OTP model for mobile verification via Twilio."""
-
-    mobile = models.CharField(max_length=15, db_index=True)
-    otp_code = models.CharField(max_length=6)
-    is_verified = models.BooleanField(default=False)
-    created_at = models.DateTimeField(auto_now_add=True)
-    expires_at = models.DateTimeField()
-    attempts = models.IntegerField(default=0)
-
-    class Meta:
-        ordering = ['-created_at']
-
-    def __str__(self):
-        return f"OTP for {self.mobile} - {'Verified' if self.is_verified else 'Pending'}"
-
-    @property
-    def is_expired(self):
-        return timezone.now() > self.expires_at
-
-    def save(self, *args, **kwargs):
-        if not self.expires_at:
-            from django.conf import settings
-            self.expires_at = timezone.now() + timezone.timedelta(
-                minutes=settings.OTP_EXPIRY_MINUTES
-            )
-        super().save(*args, **kwargs)
+class WebsiteOTP(models.Model):
+    browser_id = models.CharField(max_length=64, primary_key=True)
+    mobile = models.CharField(max_length=10)
+    challenge_id = models.UUIDField()
+    code_digest = models.CharField(max_length=64)
+    expires_at = models.DateTimeField(db_index=True)
+    attempts_left = models.PositiveSmallIntegerField()
 
 
 class ServiceProvider(models.Model):

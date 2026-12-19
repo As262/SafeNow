@@ -115,7 +115,7 @@ const EmergencyContacts = () => {
       try {
         await deleteEmergencyContact(id);
         setCustomContacts(customContacts.filter((c) => c.id !== id));
-      } catch (e) {
+      } catch {
         alert("Failed to delete contact.");
       }
     }

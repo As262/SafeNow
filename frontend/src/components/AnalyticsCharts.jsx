@@ -17,6 +17,20 @@ import { TrendingUp, Clock, AlertCircle, CheckCircle } from "lucide-react";
 
 const COLORS = ["#ef4444", "#3b82f6", "#10b981", "#8b5cf6"];
 
+const CustomTooltip = ({ active, payload, label }) => {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="bg-dark-800 border border-dark-700 rounded-lg p-3 shadow-xl">
+      <p className="text-white font-semibold mb-1">{label}</p>
+      {payload.map((entry, index) => (
+        <p key={index} className="text-sm" style={{ color: entry.color }}>
+          {entry.name}: {entry.value}
+        </p>
+      ))}
+    </div>
+  );
+};
+
 const AnalyticsCharts = ({ analytics }) => {
   if (!analytics) {
     return (
@@ -25,23 +39,6 @@ const AnalyticsCharts = ({ analytics }) => {
       </div>
     );
   }
-
-  // Custom tooltip for charts
-  const CustomTooltip = ({ active, payload, label }) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="bg-dark-800 border border-dark-700 rounded-lg p-3 shadow-xl">
-          <p className="text-white font-semibold mb-1">{label}</p>
-          {payload.map((entry, index) => (
-            <p key={index} className="text-sm" style={{ color: entry.color }}>
-              {entry.name}: {entry.value}
-            </p>
-          ))}
-        </div>
-      );
-    }
-    return null;
-  };
 
   return (
     <div className="space-y-6">

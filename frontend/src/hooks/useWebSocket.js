@@ -7,7 +7,7 @@ const WS_BASE_URL =
 export const useWebSocket = (user) => {
   const [connected, setConnected] = useState(false);
   const [requests, setRequests] = useState([]);
-  const [lastUpdate, setLastUpdate] = useState(Date.now());
+  const [lastUpdate, setLastUpdate] = useState(Date.now);
   const socketRef = useRef(null);
   const reconnectTimeoutRef = useRef(null);
   const reconnectAttempts = useRef(0);

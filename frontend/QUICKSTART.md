@@ -21,11 +21,9 @@ Open http://localhost:5173 in your browser
 
 ## 🔐 Login
 
-1. Enter any 10-digit mobile number
-2. Click "Send OTP"
-3. In dev mode, the OTP is shown in the server console / API response
-4. Paste and click "Verify & Login"
-5. First login auto-creates a user account; promote to admin via Django shell if needed
+1. Enter your 10-digit mobile number and select **Show my code**.
+2. Enter the six-digit code shown on the page and select **Verify and sign in**.
+3. Return using the same browser. For existing accounts and replacement browsers, ask a SafeNow administrator to approve the Browser ID shown on the page.
 
 ## 📱 Key Features to Test
 
@@ -67,7 +65,7 @@ To enable the interactive map:
 
 - Clean, dark-themed interface
 - Mobile number input
-- OTP verification with demo OTP displayed
+- A five-minute code with a countdown and a **Generate new code** button
 
 ### User Dashboard
 
@@ -95,8 +93,7 @@ To enable the interactive map:
 
 ## 📝 Notes
 
-- All authentication is mocked for demonstration
-- OTP is displayed on screen (not sent via SMS)
+- Start the Django backend and apply its migrations to use website OTP login.
 - Location requests use browser's Geolocation API
 - Real-time features are simulated (no actual WebSocket server)
 - All data is stored in browser localStorage
@@ -134,7 +131,7 @@ npm install
 
 ## 💡 Demo Tips
 
-- In dev mode, OTP is returned in the API response and printed to the server console
+- The Django backend verifies each website code once.
 - Use 10-digit Indian mobile numbers
 - First login auto-creates a user account
 - Promote a user to admin via Django shell: `User.objects.filter(mobile='...').update(role='admin', is_staff=True)`

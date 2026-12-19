@@ -1,12 +1,12 @@
-import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, lazy, Suspense } from "react";
 import {
   BrowserRouter as Router,
   Routes,
   Route,
   Navigate,
 } from "react-router-dom";
-import { AuthProvider } from "./contexts/AuthContext";
-import { LanguageProvider } from "./contexts/LanguageContext";
+import { AuthProvider } from "./contexts/AuthProvider";
+import { LanguageProvider } from "./contexts/LanguageProvider";
 import SplashScreen from "./components/SplashScreen";
 
 // Lazy load components for faster initial load

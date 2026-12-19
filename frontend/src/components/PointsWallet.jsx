@@ -16,10 +16,8 @@ import {
   getPointsTransactions, 
   withdrawPoints 
 } from '../utils/api';
-import { useAuth } from '../contexts/AuthContext';
 
 const PointsWallet = () => {
-  const { user } = useAuth();
   const [balance, setBalance] = useState({
     points: 0,
     total_earnings: 0,
